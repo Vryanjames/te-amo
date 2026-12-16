@@ -1,0 +1,1059 @@
+<title>Te amo vortex</title>
+<meta name="claude:search" content="A romantic animated love letter. The words 'I love you' and 'Te amo' spin in a glowing neon pink vortex with an eye-like tunnel in the middle, the view dives into the centre, everything goes still, and the words gather into a glowing, beating heart you can drag to rotate. Start screen, soft generated music and heartbeat, bloom and light rays, a personal message card with a days-together counter, dark pink theme.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Montserrat:wght@500;600;700&display=swap">
+<style>
+  /* Layout: a full-screen canvas holds the animation. A caption and a message card share the bottom edge,
+     a quiet hint sits under them, and a start screen covers everything until "Begin". No buttons float on top. */
+  :root {
+    --bg: #07040c;
+    --fg: #ffe9f5;
+    --rose: #ffd0e8;
+    --pink: #ff3ea5;
+    --pink-soft: #ff8acb;
+    --violet: #7a3cff;
+    --muted: #d3a3c1;
+    --glass: rgba(26, 10, 36, 0.58);
+    --glass-line: rgba(255, 170, 220, 0.24);
+    --font-ui: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-ui);
+    padding-block: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, textarea { font-family: inherit; }
+
+  /* ---------- stage ---------- */
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; background: var(--bg);
+  }
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 46%, transparent 50%, rgba(4, 2, 8, 0.8) 100%);
+  }
+  .grain {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .flash {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at 50% 44%, rgba(255, 224, 242, 0.95), rgba(255, 80, 170, 0.38) 42%, transparent 72%);
+  }
+  .flash.go { animation: flash 1.6s ease-out both; }
+  @keyframes flash { 0% { opacity: 0; } 10% { opacity: 0.6; } 100% { opacity: 0; } }
+  .progress {
+    position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 0px); height: 2px;
+    background: rgba(255, 160, 210, 0.1); opacity: 0; transition: opacity 1s ease;
+  }
+  .progress i {
+    display: block; height: 100%; width: 0;
+    background: linear-gradient(90deg, var(--violet), var(--pink), var(--rose));
+    box-shadow: 0 0 12px var(--pink);
+  }
+  body.live .progress { opacity: 1; }
+  .brand {
+    position: fixed; z-index: 5; display: flex; align-items: center; gap: 8px; color: var(--rose);
+    top: calc(env(safe-area-inset-top, 0px) + 16px); left: max(16px, env(safe-area-inset-left, 0px));
+    font-family: var(--font-display); font-style: italic; font-weight: 600; font-size: 1.25rem;
+    text-shadow: 0 0 14px rgba(255, 62, 165, 0.6);
+    opacity: 0; transition: opacity 1.4s ease; pointer-events: none;
+  }
+  .brand svg { width: 16px; height: 16px; fill: var(--pink); filter: drop-shadow(0 0 6px var(--pink)); animation: tick 1.9s ease-in-out infinite; }
+  @keyframes tick { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.22); } 24% { transform: scale(1); } 36% { transform: scale(1.14); } 48% { transform: scale(1); } }
+  body.live .brand { opacity: 1; }
+
+  /* ---------- caption, card, hint ---------- */
+  .caption {
+    position: fixed; z-index: 4; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+    padding-inline: max(16px, env(safe-area-inset-left, 0px));
+    font-family: var(--font-display); font-style: italic; font-weight: 500;
+    font-size: clamp(1.4rem, 4vw, 2.2rem); color: var(--rose);
+    text-shadow: 0 0 20px rgba(255, 62, 165, 0.6);
+    opacity: 0; transform: translateY(8px);
+    transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+  }
+  .caption.show { opacity: 1; transform: none; }
+  .caption span { display: block; }
+  .caption .es {
+    margin-top: 0.35em; font-family: var(--font-ui); font-style: normal; font-weight: 600; font-size: 0.34em;
+    letter-spacing: 0.34em; text-transform: uppercase; color: var(--muted); text-shadow: none;
+  }
+  .card {
+    position: fixed; z-index: 4; left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+    width: min(520px, calc(100% - 32px)); padding: 18px 24px 20px; text-align: center;
+    border-radius: 22px; background: var(--glass); border: 1px solid var(--glass-line);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 10px 50px rgba(255, 62, 165, 0.18), inset 0 0 30px rgba(255, 140, 205, 0.06);
+    opacity: 0; transform: translate(-50%, 18px); pointer-events: none;
+    transition: opacity 1.1s var(--ease), transform 1.1s var(--ease);
+  }
+  .card.show { opacity: 1; transform: translate(-50%, 0); }
+  .card .to {
+    margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 600;
+    font-size: 1.8rem; line-height: 1.15; color: var(--rose); text-shadow: 0 0 16px rgba(255, 62, 165, 0.5);
+    overflow-wrap: anywhere;
+  }
+  .orn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; color: var(--pink-soft); }
+  .orn::before, .orn::after { content: ""; height: 1px; width: 52px; background: linear-gradient(90deg, transparent, var(--pink-soft)); }
+  .orn::after { transform: scaleX(-1); }
+  .orn svg { width: 12px; height: 12px; fill: currentColor; filter: drop-shadow(0 0 5px var(--pink)); }
+  .card .msg { margin: 0.4rem 0 0; min-height: 3.2em; font-size: 0.95rem; line-height: 1.65; color: var(--fg); overflow-wrap: anywhere; }
+  .card .days { margin: 0.7rem 0 0; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--pink-soft); font-variant-numeric: tabular-nums; }
+  .card .days:empty { display: none; }
+  .card .from { margin: 0.6rem 0 0; font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+  .card .from:empty { display: none; }
+  .caret::after {
+    content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.15em;
+    background: var(--pink); animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hint {
+    position: fixed; z-index: 4; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+    font-size: 0.64rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
+    opacity: 0; transition: opacity 1.4s ease;
+  }
+  .hint.show { opacity: 0.9; }
+  .hint i { font-style: normal; margin: 0 0.7em; opacity: 0.6; }
+  .hint .link {
+    pointer-events: auto; padding: 8px 4px; color: var(--pink-soft); background: none; border: 0; cursor: pointer;
+    font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 4px;
+  }
+  .hint:not(.show) .link { pointer-events: none; }
+  .hint .link:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- start screen ---------- */
+  .intro {
+    position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; overflow-y: auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 24px) max(16px, env(safe-area-inset-right, 0px))
+             calc(env(safe-area-inset-bottom, 0px) + 24px) max(16px, env(safe-area-inset-left, 0px));
+    background: radial-gradient(ellipse at 50% 44%, rgba(7, 4, 12, 0.84), rgba(7, 4, 12, 0.93) 80%);
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    transition: opacity 1.4s var(--ease), visibility 1.4s;
+  }
+  .intro.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  .intro-in { width: min(460px, 100%); text-align: center; }
+  .intro-in > * { animation: rise 1.3s var(--ease) both; }
+  .intro-in > :nth-child(1) { animation-delay: 0.1s; }
+  .intro-in > :nth-child(3) { animation-delay: 1.1s; }
+  .intro-in > :nth-child(4) { animation-delay: 1.4s; }
+  .intro-in > :nth-child(5) { animation-delay: 1.6s; }
+  .intro-in > :nth-child(6) { animation-delay: 1.8s; }
+  .intro-in > :nth-child(7) { animation-delay: 2s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .eyebrow { margin: 0 0 14px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 600; line-height: 0.95; animation: none; }
+  .h1a, .h1b { display: block; }
+  .h1a { font-size: clamp(4rem, 17vw, 6.8rem); color: var(--rose); text-shadow: 0 0 30px rgba(255, 62, 165, 0.7), 0 0 80px rgba(255, 62, 165, 0.35); }
+  .h1b { font-size: clamp(2.2rem, 9vw, 3.4rem); color: var(--pink-soft); text-shadow: 0 0 24px rgba(255, 62, 165, 0.7); }
+  .ch { display: inline-block; animation: letter 1.2s var(--ease) both; }
+  @keyframes letter { from { opacity: 0; transform: translateY(0.35em) scale(0.96); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  .lead { margin: 22px auto 28px; max-width: 30ch; font-size: 0.92rem; line-height: 1.7; color: var(--muted); }
+  .begin {
+    position: relative; padding: 16px 40px; border-radius: 999px; cursor: pointer; color: var(--fg);
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase;
+    border: 1px solid rgba(255, 140, 205, 0.65);
+    background: linear-gradient(180deg, rgba(255, 62, 165, 0.32), rgba(255, 62, 165, 0.1));
+    box-shadow: 0 0 34px rgba(255, 62, 165, 0.4), inset 0 0 18px rgba(255, 150, 210, 0.16);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s ease, opacity 0.4s ease;
+  }
+  .begin::after {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--pink);
+    animation: ring 2.4s ease-out infinite; pointer-events: none;
+  }
+  @keyframes ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.35, 1.7); opacity: 0; } }
+  .begin:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 50px rgba(255, 62, 165, 0.6), inset 0 0 18px rgba(255, 150, 210, 0.2); }
+  .begin:disabled { opacity: 0.55; cursor: progress; }
+  .begin:disabled::after { display: none; }
+  .begin:focus-visible, .quiet:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; }
+  .quiet {
+    display: block; margin: 16px auto 0; padding: 8px 12px; background: none; border: 0; cursor: pointer;
+    color: var(--muted); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
+    text-decoration: underline; text-underline-offset: 5px;
+  }
+  .quiet:hover:not(:disabled) { color: var(--rose); }
+  .quiet:disabled { opacity: 0.4; cursor: progress; }
+  .make { margin: 26px auto 0; text-align: left; }
+  .make summary {
+    cursor: pointer; list-style: none; text-align: center; font-size: 0.68rem; font-weight: 600;
+    letter-spacing: 0.26em; text-transform: uppercase; color: var(--pink-soft); padding: 8px;
+  }
+  .make summary::-webkit-details-marker { display: none; }
+  .make summary:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; border-radius: 8px; }
+  .fld label { display: block; margin: 14px 0 6px; font-size: 0.64rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+  .fld input, .fld textarea {
+    width: 100%; padding: 12px 14px; resize: none; color: var(--fg); font-size: 0.95rem; font-weight: 500;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-line); border-radius: 12px;
+  }
+  .fld input:focus-visible, .fld textarea:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+  .fine { margin: 24px 0 0; font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); opacity: 0.7; }
+
+  @media (max-width: 480px) {
+    .card { padding: 16px 18px 18px; }
+    .card .to { font-size: 1.5rem; }
+    .hint { font-size: 0.58rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; animation-delay: 0s !important; }
+  }
+  .brand, .caption, .hint { display: none !important; }
+  .card .to:empty { display: none; }
+</style>
+
+<canvas id="stage" role="img" aria-label="The words I love you and Te amo spinning in a pink vortex, then gathering into a glowing heart"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="flash" id="flash"></div>
+<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+<div class="brand" aria-hidden="true">
+  <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.4 12 21 12 21z"/></svg>
+  <span>Te amo</span>
+</div>
+
+<p class="caption" id="cap" role="status" aria-live="polite"><span class="en" id="cap-en"></span><span class="es" id="cap-es"></span></p>
+<section class="card" id="card" aria-live="polite">
+  <p class="to" id="card-to"></p>
+  <div class="orn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.4 12 21 12 21z"/></svg></div>
+  <p class="msg" id="card-msg"></p>
+  <p class="days" id="card-days"></p>
+  <p class="from" id="card-from"></p>
+</section>
+<p class="hint" id="hint"><span>Drag to rotate</span><i>&middot;</i><span>Tap for a little love</span><i>&middot;</i><button class="link" id="replay" type="button">Replay</button></p>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<main class="intro" id="intro">
+  <div class="intro-in">
+    <button class="begin" id="begin" type="button" disabled>Preparing&hellip;</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==================================================================
+     1. Helpers, settings and timeline
+     ================================================================== */
+  const TAU = Math.PI * 2;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const bump = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
+  const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // A small seeded generator keeps the layout identical on every visit.
+  function mulberry(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rnd = mulberry(20261216);
+
+  const CFG = {
+    FS: 72, D: 4.5, ARMS: 2, TURNS: 2.6, FSCALE: 0.07, RIN: 0.5, RSPAN: 0.85, MARGIN: 0.95,
+    U0: 0.56, U1: 0.97, IRIS0: 0.03, IRIS1: 0.52, IRIS_MARGIN: 0.85, IRIS_GAP: 1.5,
+    NH: 520, GAPX: 0.7, GAPY: 0.9, HS: 1.08
+  };
+  const TL = { FALL_AT: 5.5, FALL_DUR: 4.5, ZOOM: 4.5, MORPH_AT: 10.2, MORPH_DUR: 2.4, FORMED_AT: 14.2 };
+  const PHASES = [
+    { at: 0, en: 'Round and round…', es: 'Dando vueltas' },
+    { at: TL.FALL_AT, en: 'Falling into you…', es: 'Cayendo hacia ti' },
+    { at: TL.FALL_AT + TL.FALL_DUR, en: 'And then, stillness.', es: 'Y luego, la calma' },
+    { at: TL.MORPH_AT, en: 'Two languages, becoming one…', es: 'Dos idiomas, un solo corazón' },
+    { at: TL.FORMED_AT, en: '', es: '' }
+  ];
+  const DEFAULT_MSG = 'I love you so much';
+  const BEAT_PERIOD = 60 / 64;
+  const GLOW = 1, SPEED = 1;
+
+  const store = {
+    load() { try { return JSON.parse(localStorage.getItem('teamo:v3') || '{}'); } catch (e) { return {}; } },
+    save(o) { try { localStorage.setItem('teamo:v3', JSON.stringify(o)); } catch (e) { /* storage unavailable */ } }
+  };
+  const prefs = Object.assign({ name: '', msg: '', from: '', since: '', sound: true }, store.load());
+
+  /* ==================================================================
+     2. Soft generated sound: pad, whoosh, heartbeat, chime, bells
+     ================================================================== */
+  const Sound = (function () {
+    let ac = null, master = null, bus = null, timer = null, running = false, on = true, ci = 0;
+    const CHORDS = [
+      [174.61, 220, 261.63, 329.63], [130.81, 196, 261.63, 329.63, 392],
+      [146.83, 220, 293.66, 349.23], [130.81, 164.81, 261.63, 329.63, 392]
+    ];
+    const BELLS = [1046.5, 1318.5, 1568, 1760, 2093];
+    function init() {
+      if (ac) return true;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      try { ac = new AC(); } catch (e) { return false; }
+      master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+      bus = ac.createGain();
+      const dry = ac.createGain(); dry.gain.value = 0.8;
+      const delay = ac.createDelay(1.5); delay.delayTime.value = 0.42;
+      const fb = ac.createGain(); fb.gain.value = 0.42;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
+      bus.connect(dry); dry.connect(master);
+      bus.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(master);
+      return true;
+    }
+    function noise() {
+      const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      return b;
+    }
+    function chord() {
+      if (!running || !ac) return;
+      const t = ac.currentTime, notes = CHORDS[ci++ % CHORDS.length];
+      notes.forEach((hz, i) => {
+        [-5, 5].forEach((det) => {
+          const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+          o.type = 'triangle'; o.frequency.value = hz; o.detune.value = det;
+          f.type = 'lowpass'; f.frequency.value = 700 + i * 120;
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(0.05, t + 2.4);
+          g.gain.linearRampToValueAtTime(0, t + 8.5);
+          o.connect(f); f.connect(g); g.connect(bus);
+          o.start(t); o.stop(t + 8.6);
+        });
+      });
+      timer = setTimeout(chord, 6500);
+    }
+    return {
+      start() {
+        if (!init()) return;
+        if (ac.state === 'suspended') ac.resume();
+        running = true;
+        master.gain.setTargetAtTime(on ? 0.6 : 0, ac.currentTime, 0.4);
+        if (!timer) chord();
+      },
+      stop() {
+        running = false; clearTimeout(timer); timer = null;
+        if (ac) master.gain.setTargetAtTime(0, ac.currentTime, 0.3);
+      },
+      setOn(v) { on = v; if (ac) master.gain.setTargetAtTime(v && running ? 0.6 : 0, ac.currentTime, 0.25); },
+      whoosh(dur) {
+        if (!ac || !running) return;
+        const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+        s.buffer = noise(); s.loop = true;
+        f.type = 'bandpass'; f.Q.value = 0.9;
+        f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.9);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur);
+        s.connect(f); f.connect(g); g.connect(master);
+        s.start(t); s.stop(t + dur + 0.1);
+      },
+      thump(vol) {
+        if (!ac || !running) return;
+        const t = ac.currentTime;
+        [0, 0.2].forEach((d, i) => {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(i ? 62 : 74, t + d);
+          o.frequency.exponentialRampToValueAtTime(38, t + d + 0.18);
+          g.gain.setValueAtTime(0.0001, t + d);
+          g.gain.exponentialRampToValueAtTime((vol || 0.7) * (i ? 0.7 : 1), t + d + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.26);
+          o.connect(g); g.connect(master);
+          o.start(t + d); o.stop(t + d + 0.3);
+        });
+      },
+      chime() {
+        if (!ac || !running) return;
+        const t = ac.currentTime;
+        [659.25, 987.77, 1318.5, 1567.98].forEach((hz, i) => {
+          const o = ac.createOscillator(), g = ac.createGain(), at = t + i * 0.16;
+          o.type = 'sine'; o.frequency.value = hz;
+          g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.09, at + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 2.4);
+          o.connect(g); g.connect(bus);
+          o.start(at); o.stop(at + 2.5);
+        });
+      },
+      bell() {
+        if (!ac || !running) return;
+        const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = BELLS[(Math.random() * BELLS.length) | 0];
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+        o.connect(g); g.connect(bus);
+        o.start(t); o.stop(t + 2.3);
+      }
+    };
+  })();
+
+  /* ==================================================================
+     3. State, canvas and DOM
+     ================================================================== */
+  const cv = $('stage'), ctx = cv.getContext('2d');
+  const el = {
+    intro: $('intro'), begin: $('begin'), cap: $('cap'), capEn: $('cap-en'), capEs: $('cap-es'),
+    card: $('card'), cardTo: $('card-to'), cardMsg: $('card-msg'), cardDays: $('card-days'), cardFrom: $('card-from'),
+    hint: $('hint'), replay: $('replay'), bar: $('bar'), flash: $('flash')
+  };
+  const S = {
+    t: 0, ts: 0, clock: 0, started: false, phase: -1, beatIdx: -99, Zprev: 1,
+    yaw: 0, pitch: 0, yawVel: 0, drag: null, cardTimer: 0, shootAt: 3, bellAt: 0, barPct: -1,
+    tx: 0, ty: 0, mx: 0, my: 0
+  };
+  let W = 0, H = 0, dpr = 1, unit = 1, cx = 0, cy = 0;
+  let sprites = [], dotSprite = null, nebula = null, bloom = null, bctx = null, bloomOK = false;
+  let words = [], items = [], list = [];
+  const stars = [], shooters = [], ripples = [], bokeh = [], outline = [], P = [];
+  let sparkAcc = 0, heartAcc = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    unit = Math.min(W, H * 0.82) * 0.34;
+    cx = W / 2; cy = H * 0.44;
+    buildNebula(); buildBloom();
+  }
+
+  /* ==================================================================
+     4. Pre-rendered pieces: word sprites, glow dot, nebula, stars, bloom
+     ================================================================== */
+  function makeSprite(text, core, glow) {
+    const pad = 44, FS = CFG.FS;
+    const font = '700 ' + FS + 'px Montserrat, system-ui, sans-serif';
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = font;
+    const tw = Math.ceil(m.measureText(text).width);
+    const sw = tw + pad * 2, sh = Math.ceil(FS * 1.3) + pad * 2;
+    const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+    const g = c.getContext('2d');
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = glow; g.shadowBlur = 28; g.fillStyle = glow;
+    g.fillText(text, sw / 2, sh / 2); g.fillText(text, sw / 2, sh / 2);
+    g.shadowBlur = 10; g.fillStyle = core; g.fillText(text, sw / 2, sh / 2);
+    g.shadowBlur = 0; g.fillText(text, sw / 2, sh / 2);
+    return { c, sw, sh, em: tw / FS };
+  }
+  function makeDot() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,190,230,0.9)');
+    r.addColorStop(0.5, 'rgba(255,70,170,0.35)'); r.addColorStop(1, 'rgba(255,40,150,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return c;
+  }
+  function buildNebula() {
+    nebula = document.createElement('canvas');
+    nebula.width = Math.max(2, Math.round(W / 2)); nebula.height = Math.max(2, Math.round(H / 2));
+    const g = nebula.getContext('2d'), w = nebula.width, h = nebula.height, big = Math.max(w, h);
+    const blob = (x, y, r, rgba) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, rgba); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    };
+    blob(w * 0.5, h * 0.44, big * 0.55, 'rgba(92,20,92,0.55)');
+    blob(w * 0.16, h * 0.22, big * 0.45, 'rgba(50,34,170,0.30)');
+    blob(w * 0.86, h * 0.82, big * 0.5, 'rgba(150,30,110,0.28)');
+    blob(w * 0.84, h * 0.12, big * 0.3, 'rgba(90,40,200,0.18)');
+  }
+  // A small blurred copy of the picture, added back on top, gives the neon its bloom.
+  function buildBloom() {
+    bloom = document.createElement('canvas');
+    bloom.width = Math.max(2, Math.round(W / 4)); bloom.height = Math.max(2, Math.round(H / 4));
+    bctx = bloom.getContext('2d');
+    bloomOK = 'filter' in bctx;
+  }
+  function buildStars() {
+    for (let i = 0; i < 150; i++) stars.push({ x: rnd(), y: rnd(), d: rnd(), r: 0.4 + rnd() * 1.1, p: rnd() * TAU });
+    for (let i = 0; i < 22; i++) bokeh.push({ x: rnd(), y: rnd(), r: 18 + rnd() * 50, sp: 6 + rnd() * 14, p: rnd() * TAU, a: 0.03 + rnd() * 0.06 });
+  }
+  // The outline of the heart that draws itself while the words gather.
+  function buildOutline() {
+    for (let i = 0; i <= 180; i++) {
+      const t = (i / 180) * TAU;
+      const x = (16 * Math.pow(Math.sin(t), 3)) / 16;
+      const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) / 14.5;
+      outline.push([x * CFG.HS, y * CFG.HS]);
+    }
+  }
+
+  /* ==================================================================
+     5. Word layout: outer arms, the eye, and the heart
+     ================================================================== */
+  function sOf(u) { return CFG.D / (CFG.D + 18 * Math.pow(1 - u, 1.3)); }
+  function armPoint(u) {
+    const r = (CFG.RIN + CFG.RSPAN * u) * sOf(u), th = u * CFG.TURNS * TAU;
+    return [r * Math.cos(th), r * Math.sin(th)];
+  }
+  function dsdu(u) {
+    const p = armPoint(u - 0.0015), q = armPoint(u + 0.0015);
+    return Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.003;
+  }
+  // Positions along one arm, spaced so neighbouring words just clear each other.
+  function armSlots(lang) {
+    const wd = (x) => CFG.FSCALE * sOf(x) * sprites[lang].em * CFG.MARGIN;
+    const out = []; let u = CFG.U0;
+    while (u < CFG.U1) {
+      out.push(u);
+      let du = wd(u) / dsdu(u);
+      du = wd(u + du / 2) / dsdu(u + du / 2);
+      u += du;
+    }
+    return out;
+  }
+  // Concentric rings of tiny words make the deep "eye" in the middle.
+  function ringSlots() {
+    const rings = []; let u = CFG.IRIS0, k = 0;
+    while (u < CFG.IRIS1) {
+      const lang = k % 2, rho = (CFG.RIN + CFG.RSPAN * u) * sOf(u), f = CFG.FSCALE * sOf(u);
+      const n = Math.max(6, Math.floor(TAU * rho / (f * sprites[lang].em * CFG.IRIS_MARGIN)));
+      rings.push({ u, lang, n, off: (k * 0.37) * TAU / n });
+      const target = rho + f * CFG.IRIS_GAP;
+      let v = u + 0.002;
+      while (v < 1 && (CFG.RIN + CFG.RSPAN * v) * sOf(v) < target) v += 0.002;
+      u = v; k++;
+    }
+    return rings;
+  }
+  // A random point inside the heart curve (x^2+y^2-1)^3 - x^2 y^3 <= 0, scaled to about -1..1.
+  function heartPoint(edgeOnly) {
+    for (let n = 0; n < 500; n++) {
+      const x = (rnd() * 2 - 1) * 1.2, y = rnd() * 2.4 - 1.15, q = x * x + y * y - 1;
+      const f = q * q * q - x * x * y * y * y;
+      if (f <= 0) {
+        const g = Math.min(1, -f);
+        if (edgeOnly && g > 0.12) continue;
+        return { x: x / 1.14, y: (y - 0.12) / 1.12, g };
+      }
+    }
+    return { x: 0, y: 0, g: 1 };
+  }
+  // Places in the heart, chosen one by one so words only overlap a little.
+  function heartSlots() {
+    const fh = CFG.FSCALE * 0.3, slots = [];
+    let tries = 0;
+    while (tries < 40000 && slots.length < CFG.NH) {
+      tries++;
+      const lang = rnd() < 0.5 ? 0 : 1, hp = heartPoint(rnd() < 0.4);
+      const x = hp.x * CFG.HS, y = hp.y * CFG.HS, w = sprites[lang].em * fh, h = fh;
+      let ok = true;
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i];
+        if (Math.abs(x - s.x) < (w + s.w) / 2 * CFG.GAPX && Math.abs(y - s.y) < (h + s.h) / 2 * CFG.GAPY) { ok = false; break; }
+      }
+      if (ok) slots.push({ lang, x, y, g: hp.g, w, h });
+    }
+    return slots;
+  }
+  function addWord(lang, u0, th0, extra, slot, spin) {
+    let sx, sy, sg;
+    if (slot) { sx = slot.x; sy = slot.y; sg = slot.g; }
+    else { const hp = heartPoint(false); sx = hp.x * CFG.HS; sy = hp.y * CFG.HS; sg = hp.g; }
+    words.push({
+      lang, u0, th0, extra, spin: spin || 1, hx: sx, hy: sy,
+      hz: (rnd() * 2 - 1) * 0.12 * Math.pow(sg, 0.45) * CFG.HS,
+      d: rnd() * 1.3, sv: 0.94 + rnd() * 0.12, br: 0.75 + rnd() * 0.25
+    });
+  }
+  function buildWords() {
+    words = []; items = [];
+    const pool = [[], []], hs = heartSlots();
+    hs.forEach((s) => pool[s.lang].push(s));
+    ringSlots().forEach((rg) => {
+      for (let j = 0; j < rg.n; j++) addWord(rg.lang, rg.u, rg.off + (j / rg.n) * TAU, false, pool[rg.lang].pop(), 1.4);
+    });
+    for (let a = 0; a < CFG.ARMS; a++) {
+      armSlots(a).forEach((u) => addWord(a, u, (a / CFG.ARMS) * TAU, false, pool[a].pop()));
+    }
+    // Remaining heart places are filled by words that appear from the centre while the heart forms.
+    for (let l = 0; l < 2; l++) {
+      while (pool[l].length) addWord(l, 0.03, rnd() * TAU, true, pool[l].pop());
+    }
+    for (let j = 0; j < words.length; j++) items.push({ w: null, x: 0, y: 0, z: 0, f: 0, a: 0, sx: 1 });
+  }
+
+  /* ==================================================================
+     6. Text: captions, message card, days together
+     ================================================================== */
+  let capTimer = 0, typeTimer = 0;
+  function setCaption(en, es) {
+    clearTimeout(capTimer);
+    el.cap.classList.remove('show');
+    if (!en) return;
+    capTimer = setTimeout(() => {
+      el.capEn.textContent = en; el.capEs.textContent = es || '';
+      el.cap.classList.add('show');
+    }, reduce ? 0 : 450);
+  }
+  function daysSince(str) {
+    if (!str) return 0;
+    const d = new Date(str + 'T00:00:00');
+    if (isNaN(d.getTime())) return 0;
+    const n = Math.floor((Date.now() - d.getTime()) / 86400000);
+    return n > 0 ? n : 0;
+  }
+  function countUp(to) {
+    const label = (n) => n.toLocaleString() + (n === 1 ? ' day' : ' days') + ' of loving you';
+    if (reduce) { el.cardDays.textContent = label(to); return; }
+    const t0 = performance.now(), dur = 1800;
+    (function tick(now) {
+      const k = clamp((now - t0) / dur, 0, 1);
+      el.cardDays.textContent = label(Math.round(to * ease(k)));
+      if (k < 1 && el.card.classList.contains('show')) requestAnimationFrame(tick);
+    })(t0);
+  }
+  function showCard() {
+    el.cardTo.textContent = '';
+    el.cardFrom.textContent = prefs.from ? '— ' + prefs.from : '';
+    el.cardDays.textContent = '';
+    el.card.classList.add('show');
+    typeMessage(prefs.msg || DEFAULT_MSG);
+    const days = daysSince(prefs.since);
+    if (days > 0) setTimeout(() => countUp(days), reduce ? 0 : 700);
+  }
+  function hideCard() {
+    clearTimeout(S.cardTimer); clearInterval(typeTimer);
+    el.card.classList.remove('show'); el.cardMsg.classList.remove('caret');
+  }
+  function typeMessage(text) {
+    clearInterval(typeTimer);
+    const chars = Array.from(text);
+    if (reduce) { el.cardMsg.textContent = text; return; }
+    el.cardMsg.textContent = ''; el.cardMsg.classList.add('caret');
+    let i = 0;
+    typeTimer = setInterval(() => {
+      i++; el.cardMsg.textContent = chars.slice(0, i).join('');
+      if (i >= chars.length) { clearInterval(typeTimer); el.cardMsg.classList.remove('caret'); }
+    }, 42);
+  }
+  function splitLetters(node) {
+    const text = node.textContent;
+    node.textContent = ''; node.setAttribute('aria-hidden', 'true');
+    Array.from(text).forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch'; s.textContent = ch === ' ' ? ' ' : ch;
+      s.style.animationDelay = (0.25 + i * 0.07) + 's';
+      node.appendChild(s);
+    });
+  }
+
+  /* ==================================================================
+     7. Particles, ripples, shooting stars, bokeh
+     ================================================================== */
+  function spark(x, y, vx, vy, life, size, kind) {
+    if (P.length > 700) P.shift();
+    P.push({ x, y, vx, vy, life, age: 0, size, kind, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 2 });
+  }
+  function burst(x, y, n) {
+    const count = n || 40;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU, s = 60 + Math.random() * 220;
+      spark(x, y, Math.cos(a) * s, Math.sin(a) * s - 30, 0.9 + Math.random() * 0.9, 1.5 + Math.random() * 2.5, 0);
+    }
+    for (let i = 0; i < Math.max(5, count / 6); i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 80 + Math.random() * 140;
+      spark(x, y, Math.cos(a) * s, Math.sin(a) * s, 1.4 + Math.random(), 7 + Math.random() * 8, 1);
+    }
+  }
+  function ripple() { ripples.push(S.t); }
+  function heartPath(c, x, y, s) {
+    c.beginPath();
+    c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.2, y + s * 0.1, x - s * 0.7, y - s * 0.8, x, y - s * 0.3);
+    c.bezierCurveTo(x + s * 0.7, y - s * 0.8, x + s * 1.2, y + s * 0.1, x, y + s * 0.9);
+    c.closePath();
+  }
+  function updateParticles(dt, F2) {
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i]; p.age += dt;
+      if (p.age >= p.life) { P.splice(i, 1); continue; }
+      const d = Math.max(0, 1 - 1.5 * dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= d; p.vy = p.vy * d - (p.kind ? 16 : 9) * dt;
+      p.rot += p.vr * dt;
+      if (p.kind) p.vx += Math.sin(S.clock * 2 + p.rot * 3) * 14 * dt;
+    }
+    if (F2 > 0.6 && list.length) {
+      sparkAcc += dt * 16;
+      while (sparkAcc > 1) {
+        const it = list[(Math.random() * list.length) | 0];
+        spark(it.x + (Math.random() - 0.5) * 10, it.y, (Math.random() - 0.5) * 10, -10 - Math.random() * 18, 1.6 + Math.random() * 1.4, 0.8 + Math.random() * 1.8, 0);
+        sparkAcc--;
+      }
+      heartAcc += dt;
+      if (heartAcc > 0.9) {
+        heartAcc = 0;
+        spark(cx + (Math.random() - 0.5) * unit * 1.6, cy + unit * 0.9, 0, -(30 + Math.random() * 30), 3 + Math.random() * 2, 5 + Math.random() * 6, 1);
+      }
+    }
+  }
+  function drawParticles() {
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], k = p.age / p.life, a = (1 - k) * (k < 0.1 ? k / 0.1 : 1);
+      ctx.globalAlpha = a * Math.min(1, GLOW);
+      if (p.kind === 0) {
+        const s = p.size * 4 * (0.6 + 0.4 * Math.sin(p.age * 14 + p.rot));
+        ctx.drawImage(dotSprite, p.x - s, p.y - s, s * 2, s * 2);
+      } else {
+        ctx.fillStyle = k < 0.5 ? '#ff8acb' : '#ff3ea5';
+        heartPath(ctx, p.x, p.y, p.size * (0.7 + 0.3 * k));
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawRipples() {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const age = (S.t - ripples[i]) / 1.8;
+      if (age > 1 || age < 0) { ripples.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.pow(1 - age, 2) * 0.4 * Math.min(1.2, GLOW);
+      ctx.strokeStyle = '#ff78c8'; ctx.lineWidth = 2 + (1 - age) * 3;
+      ctx.beginPath(); ctx.arc(cx, cy, unit * (0.5 + age * 1.5), 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawShooters(dt) {
+    S.shootAt -= dt;
+    if (S.shootAt <= 0 && !reduce) {
+      S.shootAt = 6 + Math.random() * 6;
+      const s = 500 + Math.random() * 300;
+      shooters.push({ x: W * (0.3 + Math.random() * 0.7), y: H * Math.random() * 0.4, vx: -s, vy: s * 0.45, age: 0 });
+    }
+    for (let i = shooters.length - 1; i >= 0; i--) {
+      const s = shooters[i]; s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.age > 1) { shooters.splice(i, 1); continue; }
+      const g = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.12, s.y - s.vy * 0.12);
+      g.addColorStop(0, 'rgba(255,230,245,' + (1 - s.age) + ')'); g.addColorStop(1, 'rgba(255,230,245,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.12, s.y - s.vy * 0.12); ctx.stroke();
+    }
+  }
+  // Large, very faint blurred lights drifting upward in front of everything.
+  function drawBokeh(dt) {
+    for (let i = 0; i < bokeh.length; i++) {
+      const b = bokeh[i];
+      b.y -= (b.sp * dt) / H; if (b.y < -0.1) b.y = 1.1;
+      const x = b.x * W + Math.sin(S.clock * 0.3 + b.p) * 18 + S.mx * 30 * (b.r / 60), y = b.y * H;
+      ctx.globalAlpha = b.a * (0.6 + 0.4 * Math.sin(S.clock * 0.8 + b.p));
+      ctx.drawImage(dotSprite, x - b.r, y - b.r, b.r * 2, b.r * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ==================================================================
+     8. Drawing: background, stars, rays, outline, core glow, words, bloom
+     ================================================================== */
+  function drawBackground(Z, tk) {
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    // During the dive the old frame is only partly erased, which leaves soft streaks behind moving words.
+    ctx.fillStyle = 'rgba(7,4,12,' + (1 - 0.62 * tk) + ')';
+    ctx.fillRect(0, 0, W, H);
+    const nz = Math.pow(Z, 0.18);
+    ctx.globalAlpha = (0.9 + 0.1 * Math.sin(S.clock * 0.5)) * (1 - tk * 0.8);
+    ctx.save(); ctx.translate(cx - S.mx * 22, cy - S.my * 14); ctx.scale(nz, nz);
+    ctx.drawImage(nebula, -cx, -cy, W, H);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  function drawStars(Z, Zp) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i], dx = s.x * W - cx, dy = s.y * H - cy, e = 0.25 + 0.9 * s.d;
+      const k = Math.pow(Z, e), kp = Math.pow(Zp, e);
+      const ox = -S.mx * 20 * s.d, oy = -S.my * 14 * s.d;
+      const x = cx + dx * k + ox, y = cy + dy * k + oy;
+      if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+      const tw = reduce ? 0.6 : 0.5 + 0.5 * Math.sin(S.clock * 1.3 + s.p);
+      const a = 0.14 + 0.4 * tw;
+      if (Math.abs(k - kp) > 0.002) {
+        ctx.strokeStyle = 'rgba(255,214,240,' + Math.min(1, a + 0.3) + ')'; ctx.lineWidth = s.r;
+        ctx.beginPath(); ctx.moveTo(cx + dx * kp + ox, cy + dy * kp + oy); ctx.lineTo(x, y); ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(255,226,242,' + a + ')';
+        ctx.beginPath(); ctx.arc(x, y, s.r, 0, TAU); ctx.fill();
+      }
+    }
+  }
+  // Slow beams of light turning behind the heart.
+  function drawRays(k) {
+    if (k <= 0.01) return;
+    const n = 14, R = Math.max(W, H);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(S.clock * 0.05);
+    for (let i = 0; i < n; i++) {
+      const w = 0.06 + 0.03 * Math.sin(i * 2.3 + S.clock * 0.4);
+      ctx.save(); ctx.rotate((i / n) * TAU);
+      const g = ctx.createLinearGradient(0, 0, R, 0);
+      g.addColorStop(0, 'rgba(255,120,200,' + 0.1 * k + ')'); g.addColorStop(1, 'rgba(255,120,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, -R * w * 0.5); ctx.lineTo(R, R * w * 0.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function drawCore(I, b) {
+    const k = Math.min(1, I * GLOW);
+    if (k <= 0.001) return;
+    const r = unit * (0.3 + 0.08 * b);
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.6);
+    halo.addColorStop(0, 'rgba(255,80,180,' + 0.28 * k + ')'); halo.addColorStop(1, 'rgba(255,40,150,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 2.6, 0, TAU); ctx.fill();
+    // A tall streak of light down the middle of the heart.
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(0.5, 1.7);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, 'rgba(255,244,252,' + 0.95 * k + ')');
+    g.addColorStop(0.28, 'rgba(255,130,205,' + 0.55 * k + ')');
+    g.addColorStop(1, 'rgba(255,40,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  // A thin horizontal flare through the core, like light caught in a lens.
+  function drawStreak(k, b) {
+    if (k <= 0.01) return;
+    const w = unit * (1.6 + 0.4 * b);
+    const g = ctx.createLinearGradient(cx - w, cy, cx + w, cy);
+    g.addColorStop(0, 'rgba(255,120,200,0)'); g.addColorStop(0.5, 'rgba(255,225,245,' + 0.5 * k + ')'); g.addColorStop(1, 'rgba(255,120,200,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - w, cy - 1.2, w * 2, 2.4);
+  }
+  // The heart outline traces itself while the words gather, then rests as a faint, beating line.
+  function drawOutline(t, b, cyw, syw, cp, sp, beatS) {
+    const prog = ss(TL.MORPH_AT + 0.4, TL.FORMED_AT - 0.4, t);
+    if (prog <= 0.01) return;
+    const settle = ss(TL.FORMED_AT - 0.4, TL.FORMED_AT + 1.2, t);
+    const a = lerp(0.5, 0.26 + 0.14 * b, settle) * Math.min(1, GLOW);
+    const last = Math.floor(prog * (outline.length - 1));
+    ctx.strokeStyle = 'rgba(255,150,215,' + a + ')'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= last; i++) {
+      const hx = outline[i][0] * beatS, hy = outline[i][1] * beatS;
+      const x1 = hx * cyw, z1 = -hx * syw, y2 = hy * cp - z1 * sp, z2 = hy * sp + z1 * cp;
+      const s = CFG.D / (CFG.D - z2), px = cx + x1 * unit * s, py = cy - y2 * unit * s;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  function drawBloom(k) {
+    if (!bloomOK || k <= 0.01) return;
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.globalCompositeOperation = 'copy'; bctx.filter = 'blur(4px)';
+    bctx.drawImage(cv, 0, 0, bloom.width, bloom.height);
+    bctx.filter = 'none';
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k;
+    ctx.drawImage(bloom, 0, 0, cv.width, cv.height);
+    ctx.restore();
+  }
+
+  function render(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const t = S.t, T = TL;
+    const F = ss(T.MORPH_AT + 1, T.FORMED_AT, t);
+    const F2 = reduce ? (t >= T.FORMED_AT ? 1 : 0) : ss(T.FORMED_AT - 1.5, T.FORMED_AT, t);
+    const zp = reduce ? 0 : ss(T.FALL_AT, T.FALL_AT + T.FALL_DUR, t) * (1 - ss(T.MORPH_AT, T.MORPH_AT + 2, t));
+    const Z = Math.pow(T.ZOOM, zp);
+    const speed = Math.abs(Math.log(Z) - Math.log(S.Zprev)) / Math.max(dt, 0.001);
+    const tk = reduce ? 0 : clamp(speed * 1.6, 0, 1);
+
+    // Heartbeat: two soft thumps per beat, with a ripple and a sound once the heart exists.
+    const bp = (t - T.FORMED_AT) / BEAT_PERIOD, fr = bp - Math.floor(bp);
+    const b = reduce ? 0 : (bump(fr, 0.05, 0.05) + 0.7 * bump(fr, 0.27, 0.06)) * F2;
+    if (S.started && F2 > 0.9 && !reduce) {
+      const bi = Math.floor(bp);
+      if (bi !== S.beatIdx && bi >= 0) { S.beatIdx = bi; ripple(); Sound.thump(0.55); }
+    }
+    const beatS = 1 + 0.045 * b;
+    const cyw = Math.cos(S.yaw), syw = Math.sin(S.yaw), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+
+    drawBackground(Z, tk);
+    drawStars(Z, S.Zprev);
+    drawShooters(dt);
+
+    let n = 0;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], u = w.u0;
+      const R = CFG.RIN + CFG.RSPAN * u;
+      const th = w.th0 + u * CFG.TURNS * TAU + S.ts * w.spin;
+      const vx = R * Math.cos(th), vy = R * Math.sin(th), vz = -Math.pow(1 - u, 1.3) * 18;
+      const va = w.extra ? 0 : 0.6 + 0.4 * Math.sqrt(u);
+      const e = ease(clamp((t - T.MORPH_AT - w.d) / T.MORPH_DUR, 0, 1));
+      const hx = w.hx * beatS, hy = w.hy * beatS, hz = w.hz * beatS;
+      const x1 = hx * cyw + hz * syw, z1 = -hx * syw + hz * cyw;
+      const y2 = hy * cp - z1 * sp, z2 = hy * sp + z1 * cp;
+      const x = vx + (x1 - vx) * e, y = vy + (y2 - vy) * e, z = vz + (z2 - vz) * e;
+      const s = CFG.D / (CFG.D - z);
+      const f = unit * CFG.FSCALE * (1 - 0.7 * e) * w.sv * s * Z;
+      const a = (va + (0.95 - va) * e) * w.br;
+      const px = cx + x * unit * s * Z, py = cy - y * unit * s * Z;
+      if (f < 2 || a < 0.02 || px < -f * 6 || px > W + f * 6 || py < -f * 2 || py > H + f * 2) continue;
+      const it = items[n++];
+      it.w = w; it.x = px; it.y = py; it.z = z; it.f = f; it.a = a;
+      it.sx = reduce ? 1 : 1 + 1.6 * Math.sin(Math.PI * e);   // words stretch sideways while flying into the heart
+    }
+    list = items.slice(0, n);
+    list.sort((p, q) => p.z - q.z);
+
+    ctx.globalCompositeOperation = 'lighter';
+    drawRays(F2 * GLOW);
+    drawCore(Math.max(F, 0.5 * zp), b);
+    drawStreak(F2 * GLOW, b);
+    drawRipples();
+    drawOutline(t, b, cyw, syw, cp, sp, beatS);
+    for (let j = 0; j < list.length; j++) {
+      const o = list[j], sp2 = sprites[o.w.lang], k = o.f / CFG.FS;
+      ctx.globalAlpha = o.a;
+      ctx.drawImage(sp2.c, o.x - sp2.sw * k * o.sx / 2, o.y - sp2.sh * k / 2, sp2.sw * k * o.sx, sp2.sh * k);
+    }
+    ctx.globalAlpha = 1;
+    drawBokeh(dt);
+    updateParticles(dt, F2);
+    drawParticles();
+    drawBloom(0.5 * clamp(0.3 + F2 + zp * 0.6, 0, 1) * (1 - tk) * Math.min(1.2, GLOW));
+    ctx.globalCompositeOperation = 'source-over';
+    S.Zprev = Z;
+
+    const pct = Math.round(clamp(t / T.FORMED_AT, 0, 1) * 1000) / 10;
+    if (pct !== S.barPct) { S.barPct = pct; el.bar.style.width = pct + '%'; }
+  }
+
+  /* ==================================================================
+     9. Time: spin, sway, phases
+     ================================================================== */
+  function playFlash() {
+    el.flash.classList.remove('go'); void el.flash.offsetWidth; el.flash.classList.add('go');
+  }
+  function onPhase(p) {
+    setCaption(PHASES[p].en, PHASES[p].es);
+    el.hint.classList.toggle('show', p === 4);
+    if (p === 1) Sound.whoosh(TL.FALL_DUR);
+    if (p === 4) {
+      Sound.chime(); ripple();
+      burst(cx, cy, reduce ? 0 : 90);
+      if (!reduce) playFlash();
+      S.bellAt = S.clock + 3;
+      S.cardTimer = setTimeout(showCard, reduce ? 0 : 900);
+    }
+  }
+  function step(dt) {
+    S.clock += dt;
+    if (S.started) S.t += dt;
+    const t = S.t;
+    S.mx += (S.tx - S.mx) * Math.min(1, dt * 3); S.my += (S.ty - S.my) * Math.min(1, dt * 3);
+    S.ts += (0.4 + 0.2 * ss(0, 4, t)) * (1 - ss(9, 13.5, t)) * SPEED * dt;
+    if (!S.drag) {
+      S.yaw += S.yawVel * dt;
+      S.yawVel -= S.yawVel * Math.min(1, dt * 1.6);
+      if (!reduce) {
+        // A gentle sway keeps the heart readable; the pointer nudges it, and after a drag it drifts back to face front.
+        const wrapped = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw));
+        const formed = ss(TL.FORMED_AT - 0.6, TL.FORMED_AT + 0.6, t);
+        const target = (0.4 * Math.sin(t * 0.5) + S.mx * 0.3) * formed;
+        S.yaw = wrapped + (target - wrapped) * Math.min(1, dt * 0.5);
+      }
+      S.pitch += (0 - S.pitch) * Math.min(1, dt * 0.7);
+    }
+    if (S.started) {
+      let p = 0;
+      for (let i = 0; i < PHASES.length; i++) if (t >= PHASES[i].at) p = i;
+      if (p !== S.phase) { S.phase = p; onPhase(p); }
+      if (S.phase === 4 && !reduce && S.clock > S.bellAt) { Sound.bell(); S.bellAt = S.clock + 2 + Math.random() * 3; }
+    }
+  }
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    step(dt); render(dt);
+    requestAnimationFrame(frame);
+  }
+
+  /* ==================================================================
+     10. Controls: begin, replay, dragging, keys
+     ================================================================== */
+  function begin(withSound) {
+    prefs.sound = withSound;
+    el.intro.classList.add('hide'); document.body.classList.add('live');
+    S.started = true; S.t = reduce ? TL.FORMED_AT + 0.1 : 0; S.phase = -1; S.beatIdx = -99;
+    Sound.setOn(withSound);
+    if (withSound) Sound.start();
+  }
+  function replay() {
+    hideCard(); ripples.length = 0; P.length = 0;
+    S.started = true; S.t = reduce ? TL.FORMED_AT + 0.1 : 0; S.phase = -1; S.beatIdx = -99; S.Zprev = 1;
+    el.hint.classList.remove('show');
+  }
+  el.begin.addEventListener('click', () => begin(true));
+  el.replay.addEventListener('click', replay);
+  document.addEventListener('visibilitychange', () => { Sound.setOn(document.hidden ? false : prefs.sound); });
+
+  // Drag to rotate the heart; a short tap sends up a little burst of love.
+  cv.addEventListener('pointerdown', (e) => {
+    if (S.t < TL.FORMED_AT - 1) return;
+    S.drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), t0: performance.now() };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+    cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const d = S.drag; if (!d) return;
+    const now = performance.now(), dx = e.clientX - d.x, dy = e.clientY - d.y;
+    S.yaw += dx * 0.009; S.pitch = clamp(S.pitch + dy * 0.006, -1, 1);
+    S.yawVel = clamp((dx * 0.009) / Math.max(0.008, (now - d.at) / 1000), -8, 8);
+    d.x = e.clientX; d.y = e.clientY; d.at = now;
+  });
+  function endDrag(e) {
+    const d = S.drag; if (!d) return;
+    S.drag = null; cv.style.cursor = S.t >= TL.FORMED_AT ? 'grab' : 'default';
+    const moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), quick = performance.now() - d.t0 < 350;
+    if (e.type === 'pointerup' && moved < 8 && quick && S.t >= TL.FORMED_AT) {
+      burst(e.clientX, e.clientY); ripple(); Sound.thump(0.5);
+    }
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  // The pointer gently shifts the stars and nebula, and leaves a little sparkle trail over the heart.
+  window.addEventListener('pointermove', (e) => {
+    S.tx = (e.clientX / Math.max(1, W) - 0.5) * 2; S.ty = (e.clientY / Math.max(1, H) - 0.5) * 2;
+    if (e.pointerType === 'mouse' && !S.drag && S.t >= TL.FORMED_AT && !reduce && Math.random() < 0.5) {
+      spark(e.clientX, e.clientY, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.8 + Math.random() * 0.6, 0.8 + Math.random() * 1.4, 0);
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (!S.started) return;
+    if (e.key === 'r' || e.key === 'R') { replay(); return; }
+    if (S.t < TL.FORMED_AT - 1) return;
+    if (e.key === 'ArrowLeft') S.yawVel -= 2;
+    if (e.key === 'ArrowRight') S.yawVel += 2;
+  });
+  window.addEventListener('resize', resize);
+
+  /* ==================================================================
+     11. Start
+     ================================================================== */
+  function start() {
+    sprites = [makeSprite('I love you', '#ff8acb', '#ff2d95'), makeSprite('Te amo', '#fff2f9', '#ff63b5')];
+    dotSprite = makeDot();
+    buildStars(); buildOutline(); buildWords(); resize();
+    el.begin.disabled = false; el.begin.textContent = 'Begin';
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+  let started = false;
+  const go = () => { if (!started) { started = true; start(); } };
+  (document.fonts && document.fonts.load ? document.fonts.load('700 72px Montserrat').catch(() => {}) : Promise.resolve()).then(go);
+  setTimeout(go, 2500);
+})();
+</script>
